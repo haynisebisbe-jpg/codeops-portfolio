@@ -2,15 +2,30 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { requestId } from './common/request-id.middleware';
+import { HttpExceptionFilter } from './common/http-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // Security HTTP headers
+  app.use(helmet());
+
+  // CORS configuration
+  app.enableCors({
+    origin: process.env.CORS_ORIGIN?.split(',') ?? true,
+    credentials: true,
+  });
+
+  // Request ID middleware
   app.use(requestId);
+
+  // Global API prefix
   app.setGlobalPrefix('api');
 
+  // Global request validation
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -19,6 +34,10 @@ async function bootstrap() {
     }),
   );
 
+  // Global exception handling
+  app.useGlobalFilters(new HttpExceptionFilter());
+
+  // Swagger documentation
   const config = new DocumentBuilder()
     .setTitle('Campus Events API')
     .setDescription('Authentication and protected routes')

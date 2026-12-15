@@ -25,6 +25,7 @@ const config: Config = {
   moduleNameMapper: {
     ...pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
     '^(\\.{1,2}/.*)\\.js$': '$1',
+    '^sharp$': '<rootDir>/test/mocks/sharp.ts',
   },
   collectCoverageFrom: [
     'src/**/*.(t|j)s',

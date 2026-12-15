@@ -1,3 +1,4 @@
+
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -43,8 +44,11 @@ const fakeUsers = {
 // Lets fire-and-forget work (the email) finish before we look at the result.
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-// The first bytes of a real PNG file.
-const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+// A complete, valid 1x1 PNG image for upload tests.
+const pngBytes = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+  'base64',
+);
 
 describe('EventsService', () => {
   let service: EventsService;
