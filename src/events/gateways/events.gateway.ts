@@ -14,12 +14,16 @@ interface PublicEventNotification {
   category: string;
 }
 
+const allowedOrigins = (process.env.CORS_ORIGIN ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 @WebSocketGateway({
   namespace: '/events',
   cors: {
-    origin:
-      process.env.CORS_ORIGIN?.split(',').map((origin) => origin.trim()) ??
-      'http://localhost:3001',
+    origin: allowedOrigins,
+    credentials: true,
   },
 })
 export class EventsGateway {

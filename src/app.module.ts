@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
 import { EventsModule } from './events/events.module';
 import { AuthModule } from './auth/auth.module';
+import { AiModule } from './ai/ai.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -11,13 +13,12 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-    // Default limit: 100 requests per 60 seconds per client (ttl is in milliseconds).
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     EventsModule,
     AuthModule,
+    AiModule,
   ],
   providers: [
-    // Global guards run in this order: rate limit first, then JWT.
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

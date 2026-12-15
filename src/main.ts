@@ -13,9 +13,14 @@ async function bootstrap() {
   // Security HTTP headers
   app.use(helmet());
 
-  // CORS configuration
+  // Allow only explicitly configured frontend origins.
+  const allowedOrigins = (process.env.CORS_ORIGIN ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: process.env.CORS_ORIGIN?.split(',') ?? true,
+    origin: allowedOrigins,
     credentials: true,
   });
 
