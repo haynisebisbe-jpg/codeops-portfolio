@@ -1,8 +1,10 @@
+
 import {
   BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.type.js';
 import { MailService } from '../mail/mail.service';
@@ -22,9 +24,9 @@ import {
   savePoster,
 } from './poster.storage';
 import type { PosterUpload } from './poster.storage';
+import type { EventsGateway } from './gateways/events.gateway.js';
 
-// Only these fields may be changed by an update. Fields such as id or
-// organizerId are never copied, even if a caller passes them in.
+// Only these fields may be changed by an update.
 const EVENT_EDITABLE_FIELDS = [
   'title',
   'description',
@@ -57,6 +59,7 @@ export class EventsService {
     private readonly policy: EventPolicy,
     private readonly users: UsersService,
     private readonly mail: MailService,
+    @Optional() private readonly gateway?: EventsGateway,
   ) {}
 
   findAll(actor: AuthUser, query: FindEventsQueryDto) {
@@ -71,7 +74,6 @@ export class EventsService {
     } = query;
 
     let result = events.filter((event) => {
-      // Hidden events (unpublished, not yours) never appear in the list.
       if (!this.policy.canView(actor, event)) return false;
 
       const matchesCategory =
@@ -123,18 +125,12 @@ export class EventsService {
       );
   }
 
-  /**
-   * Finds an event by id with NO visibility check. Only for code that makes
-   * its own permission decision afterwards (update, delete, sessions, guards).
-   * Anything that returns an event to a user must go through findOne().
-   */
   getEvent(id: string): Event {
     const event = events.find((item) => item.id === id);
     if (!event) throw eventNotFound(id);
     return event;
   }
 
-  /** Finds an event the user is allowed to see. Hidden events look like missing ones (404). */
   findOne(actor: AuthUser, id: string): Event {
     const event = this.getEvent(id);
     if (!this.policy.canView(actor, event)) throw eventNotFound(id);
@@ -151,7 +147,6 @@ export class EventsService {
     return this.getSessionOf(event, sessionId);
   }
 
-  // The session must belong to the event in the URL, otherwise it looks missing.
   private getSessionOf(event: Event, sessionId: string): Session {
     const session = sessions.find(
       (item) => item.id === sessionId && item.eventId === event.id,
@@ -181,6 +176,11 @@ export class EventsService {
     };
 
     events.push(newEvent);
+
+    if (newEvent.isPublished) {
+      this.gateway?.broadcastEventState(newEvent);
+    }
+
     return newEvent;
   }
 
@@ -188,7 +188,15 @@ export class EventsService {
     const event = this.getEvent(id);
     this.policy.authorize(actor, EventAction.UPDATE, event);
 
+    const wasPublished = event.isPublished;
+
     applyFields(event, dto, EVENT_EDITABLE_FIELDS);
+
+    if (event.isPublished) {
+      this.gateway?.broadcastEventState(event);
+    } else if (wasPublished) {
+      this.gateway?.broadcastEventRemoved(event.id);
+    }
 
     this.notifyOrganizerIfEditedByAnother(actor, event);
     return event;
@@ -197,6 +205,8 @@ export class EventsService {
   remove(actor: AuthUser, id: string): { message: string; id: string } {
     const event = this.getEvent(id);
     this.policy.authorize(actor, EventAction.DELETE, event);
+
+    const wasPublished = event.isPublished;
 
     const index = events.findIndex((item) => item.id === id);
     events.splice(index, 1);
@@ -207,6 +217,10 @@ export class EventsService {
 
     if (event.posterFile) void deletePoster(event.posterFile);
 
+    if (wasPublished) {
+      this.gateway?.broadcastEventRemoved(id);
+    }
+
     return { message: 'Event deleted', id };
   }
 
@@ -216,7 +230,6 @@ export class EventsService {
     sessionId: string,
     dto: UpdateSessionDto,
   ): Session {
-    // A session has no owner of its own: its owner is the owner of its event.
     const event = this.getEvent(eventId);
     this.policy.authorize(actor, EventAction.MANAGE_SESSIONS, event);
 
@@ -234,9 +247,6 @@ export class EventsService {
     return session;
   }
 
-  // ---- Extra: event poster -------------------------------------------------
-
-  /** Stores a poster, but only after the policy says this user may change the event. */
   async uploadPoster(
     actor: AuthUser,
     id: string,
@@ -258,7 +268,6 @@ export class EventsService {
     return { id: event.id, posterFile: storedName };
   }
 
-  /** Where the poster file is, for a user who is allowed to see the event. */
   getPoster(actor: AuthUser, id: string): { path: string; contentType: string } {
     const event = this.findOne(actor, id);
 
@@ -272,10 +281,6 @@ export class EventsService {
     };
   }
 
-  // ---- Extra: email ----------------------------------------------------------
-
-  // Runs after the change is saved. It never throws and is never awaited, so
-  // a mail problem cannot undo an update or change the HTTP response.
   private notifyOrganizerIfEditedByAnother(actor: AuthUser, event: Event): void {
     if (event.organizerId === undefined || event.organizerId === actor.id) return;
     void this.sendEventUpdatedEmail(event.organizerId, event.title);
