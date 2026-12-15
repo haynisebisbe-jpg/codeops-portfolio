@@ -1,0 +1,246 @@
+# HOW TO USE (VS Code REST Client)
+# Since Day 61/62 every route except register/login/refresh needs a token.
+# 1) Click "Send Request" on the login requests you need (section A).
+# 2) Then send the other requests. They read the token from the login result.
+# Seeded users (password for all: Password123!):
+#   admin@campus.edu (ADMIN, id 1)       organizer1@campus.edu (ORGANIZER, id 10)
+#   organizer2@campus.edu (ORGANIZER, id 20)   student@campus.edu (STUDENT, id 30)
+# Note: login is limited to 5 attempts per minute (rate limiting).
+
+############################################################
+# A. LOGIN
+############################################################
+
+### Login as ADMIN
+# @name loginAdmin
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@campus.edu", "password": "Password123!" }
+
+### Login as ORGANIZER 1 (user 10)
+# @name loginOrganizer1
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{ "email": "organizer1@campus.edu", "password": "Password123!" }
+
+### Login as ORGANIZER 2 (user 20)
+# @name loginOrganizer2
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{ "email": "organizer2@campus.edu", "password": "Password123!" }
+
+### Login as STUDENT (user 30)
+# @name loginStudent
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{ "email": "student@campus.edu", "password": "Password123!" }
+
+############################################################
+# B. ORIGINAL REQUESTS (now with a token, sent as ADMIN)
+############################################################
+
+### 1. Get all events
+GET http://localhost:3000/api/events
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 2. Get upcoming events
+GET http://localhost:3000/api/events/upcoming
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 3. Get one event
+GET http://localhost:3000/api/events/evt-101
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 4. Get sessions for an event
+GET http://localhost:3000/api/events/evt-101/sessions
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 5. Get one session
+GET http://localhost:3000/api/events/evt-101/sessions/ses-201
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 6. Filter by category
+GET http://localhost:3000/api/events?category=technology
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 7. Filter by location
+GET http://localhost:3000/api/events?location=Main%20Campus
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 8. Filter by publication status
+GET http://localhost:3000/api/events?isPublished=true
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 9. Sort and paginate
+GET http://localhost:3000/api/events?sortBy=eventDate&order=asc&page=2&limit=2
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 10. Create a new event (organizer 1 becomes the owner)
+POST http://localhost:3000/api/events
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{
+  "title": "Campus Sports Day",
+  "description": "A day of sports and student activities.",
+  "location": "Sports Field",
+  "eventDate": "2026-12-30T09:00:00.000Z",
+  "category": "sports",
+  "isPublished": true
+}
+
+### 11. Test validation with missing fields
+POST http://localhost:3000/api/events
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{
+  "title": "Incomplete Event"
+}
+
+### 12. Test event not found
+GET http://localhost:3000/api/events/evt-999
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 13. Test session under the wrong event
+GET http://localhost:3000/api/events/evt-102/sessions/ses-201
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+### 14. Test event with missing title
+POST http://localhost:3000/api/events
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{
+  "description": "A beginner-friendly campus workshop.",
+  "location": "Engineering Block, Room 2",
+  "eventDate": "2026-12-04T09:00:00.000Z",
+  "category": "technology",
+  "isPublished": true
+}
+
+############################################################
+# C. DAY 62 AUTHORIZATION CHECKLIST (tests 1 to 9)
+# evt-101 is owned by user 10, evt-102 by user 20.
+############################################################
+
+### C1. ADMIN updates evt-102 -> 200
+PATCH http://localhost:3000/api/events/evt-102
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+{ "title": "Updated by admin" }
+
+### C2. Organizer 10 updates own evt-101 -> 200
+PATCH http://localhost:3000/api/events/evt-101
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{ "location": "Main Campus, Hall A" }
+
+### C3. Organizer 10 updates evt-102 (owned by user 20) -> 404
+PATCH http://localhost:3000/api/events/evt-102
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{ "title": "Should not work" }
+
+### C4. STUDENT updates evt-101 -> 403
+PATCH http://localhost:3000/api/events/evt-101
+Content-Type: application/json
+Authorization: Bearer {{loginStudent.response.body.accessToken}}
+
+{ "title": "Should not work" }
+
+### C5. Organizer 10 updates a session under own evt-101 -> 200
+PATCH http://localhost:3000/api/events/evt-101/sessions/ses-201
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{ "room": "Engineering Room 5" }
+
+### C6. Organizer 10 updates a session under evt-102 -> 404
+PATCH http://localhost:3000/api/events/evt-102/sessions/ses-203
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{ "room": "Should not work" }
+
+### C7. STUDENT updates a session -> 403
+PATCH http://localhost:3000/api/events/evt-101/sessions/ses-201
+Content-Type: application/json
+Authorization: Bearer {{loginStudent.response.body.accessToken}}
+
+{ "room": "Should not work" }
+
+### C8. Event does not exist -> 404
+PATCH http://localhost:3000/api/events/evt-999
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+{ "title": "Missing event" }
+
+### C9. Session belongs to a different event than the URL -> 404
+PATCH http://localhost:3000/api/events/evt-101/sessions/ses-203
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.accessToken}}
+
+{ "room": "Wrong event" }
+
+### C10. Student looks at an unpublished event (evt-104) -> 404
+GET http://localhost:3000/api/events/evt-104
+Authorization: Bearer {{loginStudent.response.body.accessToken}}
+
+### C11. Organizer 2 (owner) looks at unpublished evt-104 -> 200
+GET http://localhost:3000/api/events/evt-104
+Authorization: Bearer {{loginOrganizer2.response.body.accessToken}}
+
+### C12. Body cannot set the owner (organizerId is rejected) -> 400
+PATCH http://localhost:3000/api/events/evt-101
+Content-Type: application/json
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+
+{ "organizerId": 20 }
+
+############################################################
+# D. EXTRAS
+############################################################
+
+### D1. Upload a poster to own event -> 201 (use a real .png or .jpg file)
+# Change ./poster.png to the path of an image on your computer.
+POST http://localhost:3000/api/events/evt-101/poster
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+Content-Type: multipart/form-data; boundary=----CampusBoundary
+
+------CampusBoundary
+Content-Disposition: form-data; name="file"; filename="poster.png"
+Content-Type: image/png
+
+< ./poster.png
+------CampusBoundary--
+
+### D2. Upload a poster to someone else's event -> 404
+POST http://localhost:3000/api/events/evt-102/poster
+Authorization: Bearer {{loginOrganizer1.response.body.accessToken}}
+Content-Type: multipart/form-data; boundary=----CampusBoundary
+
+------CampusBoundary
+Content-Disposition: form-data; name="file"; filename="poster.png"
+Content-Type: image/png
+
+< ./poster.png
+------CampusBoundary--
+
+### D3. Download the poster (any signed-in user, published event)
+GET http://localhost:3000/api/events/evt-101/poster
+Authorization: Bearer {{loginStudent.response.body.accessToken}}
+
+### D4. Rate limit: send this 6 times within one minute -> the 6th gives 429
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{ "email": "student@campus.edu", "password": "WrongPassword1!" }
