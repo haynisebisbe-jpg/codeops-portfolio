@@ -1,3 +1,4 @@
+
 import {
   Body,
   Controller,
@@ -5,6 +6,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 
 import { Roles } from '../auth/decorators/roles.decorator.js';
@@ -19,6 +21,7 @@ const AI_LIMIT = {
   default: { limit: 5, ttl: 60_000 },
 };
 
+@ApiBearerAuth()
 @UseInterceptors(TimingInterceptor)
 @UseGuards(RolesGuard)
 @Roles(Role.ADMIN, Role.ORGANIZER)

@@ -1,10 +1,4 @@
 
-import {
-  BadGatewayException,
-  GatewayTimeoutException,
-  InternalServerErrorException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AiService } from './ai.service';
 import { GenerateDescriptionDto } from './dto/generate-description.dto';
@@ -19,6 +13,9 @@ describe('AiService', () => {
     location: 'Addis Ababa University',
     details: 'A campus event about innovation and technology.',
   };
+
+  const fallbackDescription =
+    'Technology Innovation Summit is a Technology event taking place at Addis Ababa University. A campus event about innovation and technology. This event provides an opportunity for participants to explore important ideas, gain useful knowledge, and engage with others who share an interest in the subject.';
 
   beforeEach(() => {
     mockConfig = {
@@ -40,14 +37,15 @@ describe('AiService', () => {
     jest.restoreAllMocks();
   });
 
-  it('rejects requests when the API key is missing', async () => {
+  it('uses a local fallback when the API key is missing', async () => {
     mockConfig.get.mockReturnValue(undefined);
 
-    await expect(service.generateDescription(dto))
-      .rejects.toBeInstanceOf(InternalServerErrorException);
+    await expect(service.generateDescription(dto)).resolves.toEqual({
+      description: fallbackDescription,
+    });
   });
 
-  it('generates an event description successfully', async () => {
+  it('generates an event description successfully with OpenAI', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -72,44 +70,48 @@ describe('AiService', () => {
     });
   });
 
-  it('handles an AI provider timeout', async () => {
+  it('uses a local fallback when OpenAI times out', async () => {
     const timeout = new Error('Request timed out');
     timeout.name = 'TimeoutError';
 
     jest.spyOn(global, 'fetch').mockRejectedValue(timeout);
 
-    await expect(service.generateDescription(dto))
-      .rejects.toBeInstanceOf(GatewayTimeoutException);
+    await expect(service.generateDescription(dto)).resolves.toEqual({
+      description: fallbackDescription,
+    });
   });
 
-  it('handles an unavailable AI provider', async () => {
+  it('uses a local fallback when OpenAI returns 429', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response('Too many requests', { status: 429 }),
     );
 
-    await expect(service.generateDescription(dto))
-      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.generateDescription(dto)).resolves.toEqual({
+      description: fallbackDescription,
+    });
   });
 
-  it('handles other AI provider errors', async () => {
+  it('uses a local fallback when OpenAI returns a server error', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response('Provider error', { status: 500 }),
     );
 
-    await expect(service.generateDescription(dto))
-      .rejects.toBeInstanceOf(BadGatewayException);
+    await expect(service.generateDescription(dto)).resolves.toEqual({
+      description: fallbackDescription,
+    });
   });
 
-  it('handles invalid provider responses', async () => {
+  it('uses a local fallback when OpenAI returns invalid JSON', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response('not valid JSON', { status: 200 }),
     );
 
-    await expect(service.generateDescription(dto))
-      .rejects.toBeInstanceOf(BadGatewayException);
+    await expect(service.generateDescription(dto)).resolves.toEqual({
+      description: fallbackDescription,
+    });
   });
 
-  it('rejects an empty AI description', async () => {
+  it('uses a local fallback when OpenAI returns an empty description', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({ output: [] }),
@@ -117,7 +119,8 @@ describe('AiService', () => {
       ),
     );
 
-    await expect(service.generateDescription(dto))
-      .rejects.toBeInstanceOf(BadGatewayException);
+    await expect(service.generateDescription(dto)).resolves.toEqual({
+      description: fallbackDescription,
+    });
   });
 });
