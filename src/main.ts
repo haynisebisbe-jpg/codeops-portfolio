@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { requestId } from './common/request-id.middleware';
 import { HttpExceptionFilter } from './common/http-exception.filter';
+import { TimingInterceptor } from './common/timing.interceptor';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -41,6 +42,9 @@ async function bootstrap() {
 
   // Global exception handling
   app.useGlobalFilters(new HttpExceptionFilter());
+
+  // Global request timing
+  app.useGlobalInterceptors(new TimingInterceptor());
 
   // Swagger documentation
   const config = new DocumentBuilder()
