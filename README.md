@@ -1,4 +1,3 @@
-
 # Campus Events Backend Capstone
 
 A secure RESTful Campus Events API built with NestJS and TypeScript. This capstone demonstrates authentication, role-based authorization, event ownership, request lifecycle management, secure file uploads, WebSockets, email notifications, and AI-assisted event descriptions.
@@ -119,23 +118,19 @@ The fallback is generated locally and does not require paid OpenAI API credits.
 
 ## Requirements
 
-- Node.js 24 or compatible supported version.
+- Node.js 24 (recommended), or a compatible supported version.
 - npm.
 - Git.
 
+The project does not enforce a specific Node.js version through a `package.json` engines field.
+
 ## Installation
 
-Clone the repository:
+Clone the capstone branch:
 
 ```bash
-git clone https://github.com/haynisebisbe-jpg/codeops-portfolio.git
+git clone -b capstone https://github.com/haynisebisbe-jpg/codeops-portfolio.git
 cd codeops-portfolio
-```
-
-Navigate to the capstone project directory if needed:
-
-```bash
-cd campus-events-capstone
 ```
 
 Install dependencies:
@@ -190,7 +185,7 @@ Production build:
 npm run build
 ```
 
-Production mode:
+Production mode (after building):
 
 ```bash
 npm run start:prod
@@ -284,6 +279,7 @@ npm run lint
 - Test suites: 7 passed.
 - Automated tests: 72 passed.
 - Production build: passed.
+- TypeScript check: passed.
 - Git working tree: clean after commit and push.
 
 The AI tests cover successful provider responses, missing API keys, provider errors, timeouts, invalid responses and fallback behavior.
@@ -300,7 +296,7 @@ Authorization policies enforce ownership and visibility at the service layer.
 
 - User and event data are stored in memory rather than a persistent database.
 - Rate limiting uses in-memory storage.
-- Real Sharp native image processing should be verified in a compatible deployment environment.
+- Sharp 0.35.6 was verified locally with a successful image-resizing test. Deployment environments must use a compatible Sharp native binary.
 - OpenAI API access requires an available API key and provider quota; the local fallback does not require paid API access.
 - Production deployment requires secure environment configuration and appropriate persistent storage.
 
@@ -310,8 +306,8 @@ The capstone is maintained on the `capstone` branch.
 
 ```bash
 git status
-git add .
-git commit -m "Update capstone documentation"
+git add README.md
+git commit -m "Improve capstone README installation and verification"
 git push origin capstone
 ```
 
