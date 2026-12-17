@@ -51,6 +51,20 @@ A secure RESTful Campus Events API built with NestJS and TypeScript. This capsto
 - DTO validation and rejection of unexpected properties.
 - Secure handling of uploaded files.
 
+### Security and Threat Prevention
+
+| Threat | Mitigation |
+|---|---|
+| Unauthorized access | JWT authentication guard protects routes. |
+| Privilege escalation | Role-based authorization restricts admin, organizer and student actions. |
+| Password exposure | Passwords are hashed using bcryptjs. |
+| Brute-force requests | Global and endpoint-specific rate limiting. |
+| Cross-origin abuse | CORS allowlist configuration. |
+| Common web attacks | Helmet security headers. |
+| Invalid or malicious input | DTO validation, whitelist and rejection of unexpected properties. |
+| Malicious file uploads | File size limits, MIME type and file-signature validation, and Sharp processing. |
+| Secret exposure | Environment variables; `.env` excluded from Git. |
+
 ### Request Lifecycle
 
 The application demonstrates:
@@ -191,9 +205,9 @@ Production mode (after building):
 npm run start:prod
 ```
 
-The default API address is:
+The API address depends on the configured `PORT` value. During local testing, the API runs at:
 
-`http://localhost:3000`
+`http://localhost:3001`
 
 All REST endpoints use the global `/api` prefix.
 
@@ -201,7 +215,7 @@ All REST endpoints use the global `/api` prefix.
 
 Open:
 
-`http://localhost:3000/api/docs`
+`http://localhost:3001/api/docs`
 
 Use the Authorize button to provide a valid JWT access token for protected endpoints.
 
@@ -213,10 +227,10 @@ Do not include the word `Bearer` when entering the raw token in Swagger's author
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/auth/register` | Register |
+| POST | `/api/auth/register` | Register a user |
 | POST | `/api/auth/login` | Login |
 | POST | `/api/auth/refresh` | Refresh tokens |
-| GET | `/api/auth/me` | Current user |
+| GET | `/api/auth/me` | Get current user |
 | POST | `/api/auth/logout` | Logout |
 
 ### Events
@@ -224,26 +238,29 @@ Do not include the word `Bearer` when entering the raw token in Swagger's author
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/events` | List events |
-| GET | `/api/events/upcoming` | Upcoming events |
-| GET | `/api/events/:id` | Get event |
-| POST | `/api/events` | Create event |
-| PATCH | `/api/events/:id` | Update event |
-| DELETE | `/api/events/:id` | Delete event |
-| GET | `/api/events/:id/sessions` | List sessions |
-| POST | `/api/events/:id/poster` | Upload poster |
-| GET | `/api/events/:id/poster` | Download poster |
+| GET | `/api/events/upcoming` | Get upcoming events |
+| GET | `/api/events/example/page` | Get example paginated response |
+| GET | `/api/events/:id` | Get an event by ID |
+| POST | `/api/events` | Create an event |
+| PATCH | `/api/events/:id` | Update an event |
+| DELETE | `/api/events/:id` | Delete an event |
+| GET | `/api/events/:id/sessions` | List sessions belonging to an event |
+| GET | `/api/events/:id/sessions/:sessionId` | Get a specific session |
+| PATCH | `/api/events/:id/sessions/:sessionId` | Update a session |
+| POST | `/api/events/:id/poster` | Upload an event poster |
+| GET | `/api/events/:id/poster` | Download an event poster |
 
 ### AI
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/ai/generate-description` | Generate event description or use local fallback |
+| POST | `/api/ai/generate-description` | Generate an event description or use local fallback |
 
 ### WebSockets
 
 Connect to:
 
-`http://localhost:3000/events`
+`http://localhost:3001/events`
 
 Namespace:
 
@@ -253,6 +270,42 @@ Notifications:
 
 - `event:updated`
 - `event:removed`
+
+## Filtering, Sorting, and Pagination
+
+The `GET /api/events` endpoint supports the following optional query parameters:
+
+| Parameter | Description | Example |
+|---|---|---|
+| `category` | Filter by event category | `?category=technology` |
+| `location` | Filter by event location | `?location=Main%20Campus` |
+| `isPublished` | Filter by publication status | `?isPublished=true` |
+| `sortBy` | Sort by eventDate or title | `?sortBy=eventDate` |
+| `order` | Ascending or descending order | `?order=asc` |
+| `page` | Select the page number | `?page=2` |
+| `limit` | Number of events per page | `?limit=3` |
+
+### Example Request
+
+```text
+GET /api/events?category=technology&location=Main%20Campus&isPublished=true&sortBy=eventDate&order=asc&page=1&limit=5
+```
+
+### How Filtering, Sorting, and Pagination Work
+
+The API processes event results in three steps:
+
+**1. Filtering**
+
+First, the API filters events by category, location, and publication status. Only events matching the requested conditions remain.
+
+**2. Sorting**
+
+The filtered results are sorted by the requested field and order.
+
+**3. Pagination**
+
+The sorted results are divided into pages using the requested page number and limit.
 
 ## Testing
 
@@ -268,6 +321,12 @@ Run the production build:
 npm run build
 ```
 
+Run the TypeScript check:
+
+```bash
+npx tsc --noEmit --pretty false
+```
+
 Run linting:
 
 ```bash
@@ -280,7 +339,8 @@ npm run lint
 - Automated tests: 72 passed.
 - Production build: passed.
 - TypeScript check: passed.
-- Git working tree: clean after commit and push.
+- Sharp image processing: verified locally.
+- Git working tree: previously verified clean and synchronized with the remote.
 
 The AI tests cover successful provider responses, missing API keys, provider errors, timeouts, invalid responses and fallback behavior.
 
@@ -304,10 +364,17 @@ Authorization policies enforce ownership and visibility at the service layer.
 
 The capstone is maintained on the `capstone` branch.
 
+Check the working tree:
+
 ```bash
 git status
+```
+
+After making and verifying README changes, commit and push them:
+
+```bash
 git add README.md
-git commit -m "Improve capstone README installation and verification"
+git commit -m "Complete capstone README security and endpoint documentation"
 git push origin capstone
 ```
 
